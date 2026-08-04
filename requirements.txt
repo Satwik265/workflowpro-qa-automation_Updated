@@ -1,5 +1,5 @@
 playwright>=1.59,<2.0
-pytest>=8.3,<9.0
+pytest>=9.1.1,<10.0
 pytest-playwright>=0.7,<1.0
 pytest-xdist>=3.6,<4.0
 pytest-rerunfailures>=15.0,<16.0

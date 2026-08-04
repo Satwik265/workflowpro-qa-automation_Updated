@@ -34,7 +34,7 @@ jobs:
         run: pytest tests/unit --junitxml=reports/unit-junit.xml
       - name: Publish unit artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-artifacts
           path: reports/
@@ -88,7 +88,7 @@ jobs:
           --html=reports/${{ matrix.profile }}-report.html --self-contained-html
       - name: Publish test artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browserstack-${{ matrix.profile }}-artifacts
           path: reports/

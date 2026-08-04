@@ -1,0 +1,26 @@
+# Optional BrowserStack SDK configuration. The repository's default implementation
+# uses browserstack/session.py so profiles stay explicit in Python.
+userName: ${BROWSERSTACK_USERNAME}
+accessKey: ${BROWSERSTACK_ACCESS_KEY}
+projectName: WorkFlow Pro QA Automation
+buildName: ${BROWSERSTACK_BUILD}
+framework: pytest
+platforms:
+  - os: Windows
+    osVersion: 11
+    browserName: chrome
+  - os: OS X
+    osVersion: Sequoia
+    browserName: safari
+  - deviceName: Samsung Galaxy S24
+    osVersion: 14.0
+    browserName: chrome
+  - deviceName: iPhone 16
+    osVersion: 18
+    browserName: safari
+parallelsPerPlatform: 1
+browserstackLocal: false
+debug: true
+networkLogs: true
+consoleLogs: errors
+

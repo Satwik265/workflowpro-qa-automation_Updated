@@ -1,0 +1,95 @@
+name: QA Automation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_remote_matrix:
+        description: Run the BrowserStack cross-platform matrix
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    name: Unit and static quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Compile production code
+        run: python -m compileall api browserstack config fixtures pages utils
+      - name: Run isolated unit tests
+        run: pytest tests/unit --junitxml=reports/unit-junit.xml
+      - name: Publish unit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-artifacts
+          path: reports/
+          if-no-files-found: ignore
+
+  browserstack-integration:
+    name: BrowserStack - ${{ matrix.profile }}
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.run_remote_matrix &&
+      secrets.BROWSERSTACK_USERNAME != '' &&
+      secrets.BROWSERSTACK_ACCESS_KEY != ''
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2 # keep spend predictable; tune to purchased BrowserStack concurrency
+      matrix:
+        profile: [chrome_win11, firefox_win11, safari_macos, android_chrome, ios_safari]
+    environment: qa-staging
+    env:
+      EXECUTION_TARGET: browserstack
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+      BROWSERSTACK_BUILD: gha-${{ github.run_id }}-${{ matrix.profile }}
+      WORKFLOWPRO_ENV: staging
+      WORKFLOWPRO_API_BASE_URL: ${{ secrets.WORKFLOWPRO_API_BASE_URL }}
+      WORKFLOWPRO_UI_URL_TEMPLATE: ${{ secrets.WORKFLOWPRO_UI_URL_TEMPLATE }}
+      WORKFLOWPRO_API_TOKEN: ${{ secrets.WORKFLOWPRO_API_TOKEN }}
+      WORKFLOWPRO_COMPANY1_ADMIN_EMAIL: ${{ secrets.WORKFLOWPRO_COMPANY1_ADMIN_EMAIL }}
+      WORKFLOWPRO_COMPANY1_ADMIN_PASSWORD: ${{ secrets.WORKFLOWPRO_COMPANY1_ADMIN_PASSWORD }}
+      WORKFLOWPRO_COMPANY1_ADMIN_TOTP_SECRET: ${{ secrets.WORKFLOWPRO_COMPANY1_ADMIN_TOTP_SECRET }}
+      WORKFLOWPRO_COMPANY2_EMPLOYEE_EMAIL: ${{ secrets.WORKFLOWPRO_COMPANY2_EMPLOYEE_EMAIL }}
+      WORKFLOWPRO_COMPANY2_EMPLOYEE_PASSWORD: ${{ secrets.WORKFLOWPRO_COMPANY2_EMPLOYEE_PASSWORD }}
+      WORKFLOWPRO_COMPANY2_EMPLOYEE_TOTP_SECRET: ${{ secrets.WORKFLOWPRO_COMPANY2_EMPLOYEE_TOTP_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Run API to UI tenant-isolation journey
+        run: >-
+          pytest tests/integration -m integration
+          --execution-target=browserstack
+          --bs-profile=${{ matrix.profile }}
+          --junitxml=reports/${{ matrix.profile }}-junit.xml
+          --html=reports/${{ matrix.profile }}-report.html --self-contained-html
+      - name: Publish test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browserstack-${{ matrix.profile }}-artifacts
+          path: reports/
+          if-no-files-found: ignore
